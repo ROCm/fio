@@ -238,7 +238,7 @@ static inline int fio_gpuaccel_pre_write(struct thread_data *td,
 static inline int fio_gpuaccel_post_read(struct thread_data *td,
 					  struct gpuaccel_options *o,
 					  struct io_u *io_u,
-					  size_t gpu_offset)
+					  size_t gpu_offset, size_t len)
 {
 	int rc = 0;
 	const struct gpuaccel_backend *be = o->backend;
@@ -248,7 +248,7 @@ static inline int fio_gpuaccel_post_read(struct thread_data *td,
 			/* Copy GPU memory to CPU buffer for verify */
 			rc = be->memcpy(io_u->xfer_buf,
 							 ((char*) o->gpu_mem_ptr) + gpu_offset,
-							 io_u->xfer_buflen,
+							 len,
 							 MEMCPY_DIRECTION_D2H);
 			if (rc != 0) {
 				log_err("DDIR_READ %s memcpy D2H failed\n", be->name);
@@ -259,7 +259,7 @@ static inline int fio_gpuaccel_post_read(struct thread_data *td,
 		/* POSIX I/O read, copy the CPU buffer to GPU memory */
 		rc = be->memcpy(((char*) o->gpu_mem_ptr) + gpu_offset,
 						 io_u->xfer_buf,
-						 io_u->xfer_buflen,
+						 len,
 						 MEMCPY_DIRECTION_H2D);
 		if (rc != 0) {
 			log_err("DDIR_READ %s memcpy H2D failed\n", be->name);
@@ -440,7 +440,8 @@ enum fio_q_status fio_gpuaccel_queue(struct thread_data *td,
 			break;
 
 		if (io_u->ddir == DDIR_READ)
-			rc = fio_gpuaccel_post_read(td, o, io_u, gpu_offset);
+			rc = fio_gpuaccel_post_read(td, o, io_u, gpu_offset,
+						    io_u->xfer_buflen);
 		break;
 
 	default:
@@ -454,6 +455,18 @@ enum fio_q_status fio_gpuaccel_queue(struct thread_data *td,
 	}
 
 	return FIO_Q_COMPLETED;
+}
+
+/*
+ * Offset of the io_u's current transfer within the GPU buffer. fio requeues
+ * the remainder of a short async transfer with xfer_buf advanced and
+ * xfer_buflen shrunk, so derive the offset from the original buflen plus the
+ * bytes already transferred to keep the io_u within its own region.
+ */
+static size_t fio_gpuaccel_async_gpu_offset(const struct io_u *io_u)
+{
+	return io_u->index * io_u->buflen +
+		((char *)io_u->xfer_buf - (char *)io_u->buf);
 }
 
 enum fio_q_status fio_gpuaccel_queue_async(struct thread_data *td,
@@ -512,7 +525,7 @@ enum fio_q_status fio_gpuaccel_queue_async(struct thread_data *td,
 	if (ad->queued >= ad->depth)
 		return FIO_Q_BUSY;
 
-	gpu_offset = io_u->index * io_u->xfer_buflen;
+	gpu_offset = fio_gpuaccel_async_gpu_offset(io_u);
 	assert(gpu_offset + io_u->xfer_buflen <= o->total_mem);
 
 	if (io_u->ddir == DDIR_WRITE) {
@@ -585,7 +598,6 @@ int fio_gpuaccel_getevents(struct thread_data *td, unsigned int min,
 	for (i = 0; i < n; i++) {
 		struct gpuaccel_io_event *ev = &ad->events[i];
 		struct io_u *io_u = ev->io_u;
-		size_t gpu_offset;
 
 		if (ev->error != 0) {
 			io_u->error = ev->error;
@@ -600,16 +612,21 @@ int fio_gpuaccel_getevents(struct thread_data *td, unsigned int min,
 			continue;
 		}
 
-		if ((size_t)ev->ret < io_u->xfer_buflen) {
-			io_u->resid = io_u->xfer_buflen - ev->ret;
-			io_u->error = 0;
+		if (!ev->ret) {
+			io_u->error = EIO;
+			log_err("%s async %s: unexpected EOF\n", o->backend->name,
+				io_u->ddir == DDIR_READ ? "read" : "write");
 			continue;
 		}
 
-		if (io_u->ddir == DDIR_READ) {
-			gpu_offset = io_u->index * io_u->xfer_buflen;
-			fio_gpuaccel_post_read(td, o, io_u, gpu_offset);
-		}
+		/* fio requeues the remainder of a short transfer */
+		if ((size_t)ev->ret < io_u->xfer_buflen)
+			io_u->resid = io_u->xfer_buflen - ev->ret;
+
+		if (io_u->ddir == DDIR_READ)
+			fio_gpuaccel_post_read(td, o, io_u,
+					       fio_gpuaccel_async_gpu_offset(io_u),
+					       ev->ret);
 	}
 
 	ad->nevents = n;
