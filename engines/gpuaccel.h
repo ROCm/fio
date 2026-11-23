@@ -46,7 +46,7 @@ struct gpuaccel_async_ops {
 	/* stage one io_u for submission (called from ->queue) */
 	int  (*prep)(void *ctx, struct io_u *io_u, void *handle, void *mem,
 		     size_t size, unsigned long long file_off, size_t mem_off,
-		     int ddir);
+		     enum fio_ddir ddir);
 	/* submit all staged ops (called from ->commit) */
 	int  (*submit)(void *ctx);
 	/*

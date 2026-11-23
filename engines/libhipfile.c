@@ -233,9 +233,9 @@ static const char *libhipfile_op_error_string(int error_code)
 	return hipFileGetOpErrorString(error_code);
 }
 
-/* ------------------------------------------------------------------ *
+/*
  * Batch async submission (hipFileBatchIO*)
- * ------------------------------------------------------------------ */
+ */
 
 struct libhipfile_batch_ctx {
 	hipFileBatchHandle_t batch;
@@ -298,7 +298,7 @@ static void libhipfile_batch_destroy(struct thread_data *td, void *ctx)
 static int libhipfile_batch_prep(void *ctx, struct io_u *io_u, void *handle,
 				 void *mem, size_t size,
 				 unsigned long long file_off, size_t mem_off,
-				 int ddir)
+				 enum fio_ddir ddir)
 {
 	struct libhipfile_batch_ctx *bc = ctx;
 	struct libhipfile_file_data *fhd = handle;
@@ -358,7 +358,7 @@ static int libhipfile_batch_reap(void *ctx, unsigned int min, unsigned int max,
 	for (i = 0; i < nr; i++) {
 		events[i].io_u = bc->events[i].cookie;
 		if (bc->events[i].status == hipFileComplete) {
-			events[i].ret = (ssize_t) bc->events[i].ret;
+			events[i].ret = (ssize_t)bc->events[i].ret;
 			events[i].error = 0;
 		} else {
 			events[i].ret = 0;
@@ -379,11 +379,11 @@ static const struct gpuaccel_async_ops libhipfile_batch_ops = {
 	.reap    = libhipfile_batch_reap,
 };
 
-/* ------------------------------------------------------------------ *
+/*
  * Stream async submission (hipFileReadAsync/hipFileWriteAsync)
- * ------------------------------------------------------------------ */
+ */
 
-enum {
+enum libhipfile_slot_state {
 	HF_SLOT_FREE = 0,
 	HF_SLOT_STAGED,
 	HF_SLOT_INFLIGHT,
@@ -391,7 +391,7 @@ enum {
 };
 
 struct libhipfile_stream_slot {
-	int             state;
+	enum libhipfile_slot_state state;
 	struct io_u    *io_u;
 	hipEvent_t      event;
 	hipFileHandle_t fh;
@@ -401,7 +401,7 @@ struct libhipfile_stream_slot {
 	hoff_t          file_offset;
 	hoff_t          buf_offset;
 	ssize_t         bytes;
-	int             ddir;
+	enum fio_ddir   ddir;
 };
 
 struct libhipfile_stream_ctx {
@@ -480,7 +480,7 @@ static void libhipfile_stream_destroy(struct thread_data *td, void *ctx)
 static int libhipfile_stream_prep(void *ctx, struct io_u *io_u, void *handle,
 				  void *mem, size_t size,
 				  unsigned long long file_off, size_t mem_off,
-				  int ddir)
+				  enum fio_ddir ddir)
 {
 	struct libhipfile_stream_ctx *sc = ctx;
 	struct libhipfile_file_data *fhd = handle;
