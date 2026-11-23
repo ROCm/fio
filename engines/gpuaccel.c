@@ -282,6 +282,23 @@ static inline int fio_gpuaccel_post_read(struct thread_data *td,
 	return rc;
 }
 
+/* Warn once per job about direct I/O that isn't 4KB-aligned */
+static void fio_gpuaccel_check_alignment(struct gpuaccel_options *o,
+					 struct io_u *io_u, size_t gpu_offset)
+{
+	if (!(ALIGNED_4KB(io_u->xfer_buflen) ||
+	      (o->logged & LOGGED_BUFLEN_NOT_ALIGNED))) {
+		log_err("buflen not 4KB-aligned: %llu\n", io_u->xfer_buflen);
+		o->logged |= LOGGED_BUFLEN_NOT_ALIGNED;
+	}
+
+	if (!(ALIGNED_4KB(gpu_offset) ||
+	      (o->logged & LOGGED_GPU_OFFSET_NOT_ALIGNED))) {
+		log_err("gpu_offset not 4KB-aligned: %lu\n", gpu_offset);
+		o->logged |= LOGGED_GPU_OFFSET_NOT_ALIGNED;
+	}
+}
+
 enum fio_q_status fio_gpuaccel_queue(struct thread_data *td,
 					     struct io_u *io_u)
 {
@@ -336,19 +353,8 @@ enum fio_q_status fio_gpuaccel_queue(struct thread_data *td,
 
 		assert(gpu_offset + io_u->xfer_buflen <= o->total_mem);
 
-		if (o->io_mode == IO_DIRECT) {
-			if (!(ALIGNED_4KB(io_u->xfer_buflen) ||
-			      (o->logged & LOGGED_BUFLEN_NOT_ALIGNED))) {
-				log_err("buflen not 4KB-aligned: %llu\n", io_u->xfer_buflen);
-				o->logged |= LOGGED_BUFLEN_NOT_ALIGNED;
-			}
-
-			if (!(ALIGNED_4KB(gpu_offset) ||
-			      (o->logged & LOGGED_GPU_OFFSET_NOT_ALIGNED))) {
-				log_err("gpu_offset not 4KB-aligned: %lu\n", gpu_offset);
-				o->logged |= LOGGED_GPU_OFFSET_NOT_ALIGNED;
-			}
-		}
+		if (o->io_mode == IO_DIRECT)
+			fio_gpuaccel_check_alignment(o, io_u, gpu_offset);
 
 		if (io_u->ddir == DDIR_WRITE)
 			rc = fio_gpuaccel_pre_write(td, o, io_u, gpu_offset);
@@ -528,6 +534,7 @@ enum fio_q_status fio_gpuaccel_queue_async(struct thread_data *td,
 
 	gpu_offset = fio_gpuaccel_async_gpu_offset(io_u);
 	assert(gpu_offset + io_u->xfer_buflen <= o->total_mem);
+	fio_gpuaccel_check_alignment(o, io_u, gpu_offset);
 
 	if (io_u->ddir == DDIR_WRITE) {
 		fio_gpuaccel_pre_write(td, o, io_u, gpu_offset);
