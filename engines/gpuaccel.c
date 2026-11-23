@@ -34,7 +34,6 @@ struct gpuaccel_async_data {
 	/* failed io_us first, followed by the staged io_us awaiting commit */
 	struct io_u             **queued_ios;
 	struct gpuaccel_io_event *events;     /* reaped, indexed by ->event() */
-	unsigned int              nevents;
 };
 
 /*
@@ -608,7 +607,6 @@ int fio_gpuaccel_getevents(struct thread_data *td, unsigned int min,
 			io_u->error = EIO;
 			ad->events[n].io_u = io_u;
 		}
-		ad->nevents = n;
 		return n;
 	}
 
@@ -652,7 +650,6 @@ int fio_gpuaccel_getevents(struct thread_data *td, unsigned int min,
 					       ev->ret);
 	}
 
-	ad->nevents = n;
 	return n;
 }
 
