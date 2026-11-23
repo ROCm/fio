@@ -610,11 +610,10 @@ int fio_gpuaccel_getevents(struct thread_data *td, unsigned int min,
 		return n;
 	}
 
+	/* fio core reports the error, it expects a negative errno */
 	n = ad->ops->reap(ad->ctx, min, max, ad->events, t);
-	if (n < 0) {
-		td_verror(td, EIO, "getevents");
-		return -1;
-	}
+	if (n < 0)
+		return -EIO;
 
 	for (i = 0; i < n; i++) {
 		struct gpuaccel_io_event *ev = &ad->events[i];
