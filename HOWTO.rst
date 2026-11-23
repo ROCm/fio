@@ -3365,6 +3365,26 @@ with the caveat that when used on the command line, they must come after the
 		GPU to RAM before a write and copied from RAM to GPU after a
 		read. :option:`verify` does not affect use of hipMemcpy.
 
+.. option:: hipfile_mode=str : [libhipfile]
+
+	Specify how I/O is submitted when :option:`rocm_io` is **hipfile**.
+	Default is **sync**.
+
+	**sync**
+		Use the synchronous hipFileRead and hipFileWrite calls. The
+		queue depth is capped at 1.
+	**batch**
+		Use the asynchronous hipFile batch API. :option:`iodepth` sets
+		the capacity of the batch handle, which is the maximum number
+		of outstanding requests.
+	**stream**
+		Use the asynchronous hipFile stream API (hipFileReadAsync and
+		hipFileWriteAsync) on one HIP stream per job. :option:`iodepth`
+		sets the number of operations kept in flight.
+
+	**batch** and **stream** are not supported with :option:`rocm_io` set
+	to **posix**.
+
 .. option:: nfs_url=str : [nfs]
 
 	URL in libnfs format, eg nfs://<server|ipv4|ipv6>/path[?arg=val[&arg=val]*]

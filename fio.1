@@ -3099,6 +3099,30 @@ the use of hipMemcpy.
 .RE
 .RE
 .TP
+.BI (libhipfile)hipfile_mode\fR=\fPstr
+Specify how I/O is submitted when \fBrocm_io\fR is \fBhipfile\fR. This
+option takes the following values:
+.RS
+.RS
+.TP
+.B sync (default)
+Use the synchronous hipFileRead and hipFileWrite calls. The queue depth is
+capped at 1.
+.TP
+.BI batch
+Use the asynchronous hipFile batch API. \fBiodepth\fR sets the capacity of
+the batch handle, which is the maximum number of outstanding requests.
+.TP
+.BI stream
+Use the asynchronous hipFile stream API (hipFileReadAsync and
+hipFileWriteAsync) on one HIP stream per job. \fBiodepth\fR sets the number
+of operations kept in flight.
+.RE
+.P
+\fBbatch\fR and \fBstream\fR are not supported with \fBrocm_io\fR set to
+\fBposix\fR.
+.RE
+.TP
 .BI (dfs)pool
 Specify the label or UUID of the DAOS pool to connect to.
 .TP

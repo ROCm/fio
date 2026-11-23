@@ -3,9 +3,10 @@
 #
 # NOTE: As of this writing the hipfile batch backend is only partially
 # implemented -- hipFileBatchIOSubmit accepts requests but performs no I/O, and
-# hipFileBatchIOGetStatus/Destroy return "Not Implemented". Running this job
-# therefore surfaces that error on the first getevents call. It exists so fio
-# can drive the hipfile batch implementation as it lands.
+# hipFileBatchIOGetStatus fails with "Not Implemented" (hipFileBatchIODestroy
+# does nothing). Running this job therefore surfaces that error on the first
+# getevents call. It exists so fio can drive the hipfile batch implementation
+# as it lands.
 #
 # Required environment variables:
 #     GPU_DEV_IDS : refer to option 'gpu_dev_ids'
