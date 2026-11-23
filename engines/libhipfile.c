@@ -485,16 +485,13 @@ static int libhipfile_stream_prep(void *ctx, struct io_u *io_u, void *handle,
 {
 	struct libhipfile_stream_ctx *sc = ctx;
 	struct libhipfile_file_data *fhd = handle;
-	struct libhipfile_stream_slot *slot = NULL;
-	unsigned int i;
+	struct libhipfile_stream_slot *slot;
 
-	for (i = 0; i < sc->depth; i++) {
-		if (sc->slots[i].state == HF_SLOT_FREE) {
-			slot = &sc->slots[i];
-			break;
-		}
-	}
-	if (!slot)
+	/* io_u->index is unique per io_u and below iodepth, one slot each */
+	if (io_u->index >= sc->depth)
+		return -1;
+	slot = &sc->slots[io_u->index];
+	if (slot->state != HF_SLOT_FREE)
 		return -1;
 
 	slot->state = HF_SLOT_STAGED;
