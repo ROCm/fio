@@ -319,12 +319,12 @@ static int libhipfile_batch_prep(void *ctx, struct io_u *io_u, void *handle,
 	return 0;
 }
 
-static int libhipfile_batch_submit(void *ctx, unsigned int nr)
+static int libhipfile_batch_submit(void *ctx)
 {
 	struct libhipfile_batch_ctx *bc = ctx;
 	hipFileError_t status;
 
-	status = hipFileBatchIOSubmit(bc->batch, nr, bc->params, 0);
+	status = hipFileBatchIOSubmit(bc->batch, bc->staged, bc->params, 0);
 	bc->staged = 0;
 	if (status.err != hipFileSuccess) {
 		log_err("hipFileBatchIOSubmit: err=%d:%s\n", status.err,
@@ -341,11 +341,7 @@ static int libhipfile_batch_reap(void *ctx, unsigned int min, unsigned int max,
 	struct libhipfile_batch_ctx *bc = ctx;
 	hipFileError_t status;
 	struct timespec ts, *tsp = NULL;
-	unsigned int nr, i;
-
-	if (max > bc->depth)
-		max = bc->depth;
-	nr = max;
+	unsigned int nr = max, i;
 
 	if (t) {
 		ts = *t;
@@ -509,7 +505,7 @@ static int libhipfile_stream_prep(void *ctx, struct io_u *io_u, void *handle,
 	return 0;
 }
 
-static int libhipfile_stream_submit(void *ctx, unsigned int nr)
+static int libhipfile_stream_submit(void *ctx)
 {
 	struct libhipfile_stream_ctx *sc = ctx;
 	unsigned int i;
@@ -555,7 +551,6 @@ static int libhipfile_stream_submit(void *ctx, unsigned int nr)
 	}
 
 	/* failed slots are completed with EIO by ->reap */
-	(void) nr;
 	return 0;
 }
 
@@ -615,7 +610,6 @@ rescan:
 		goto rescan;
 	}
 
-	(void) t;
 	return n;
 }
 

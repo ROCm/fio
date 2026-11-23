@@ -561,7 +561,7 @@ int fio_gpuaccel_commit(struct thread_data *td)
 	if (!ad || !ad->queued)
 		return 0;
 
-	rc = ad->ops->submit(ad->ctx, ad->queued);
+	rc = ad->ops->submit(ad->ctx);
 	if (rc) {
 		/*
 		 * None of the staged io_us were submitted. Keep them at the head

@@ -48,8 +48,11 @@ struct gpuaccel_async_ops {
 		     size_t size, unsigned long long file_off, size_t mem_off,
 		     int ddir);
 	/* submit all staged ops (called from ->commit) */
-	int  (*submit)(void *ctx, unsigned int nr);
-	/* reap min..max completions into events[]; return count or < 0 on error */
+	int  (*submit)(void *ctx);
+	/*
+	 * reap min..max completions into events[]; return count or < 0 on error.
+	 * max never exceeds the depth passed to ->setup.
+	 */
 	int  (*reap)(void *ctx, unsigned int min, unsigned int max,
 		     struct gpuaccel_io_event *events, const struct timespec *t);
 };
