@@ -554,17 +554,19 @@ static int libhipfile_stream_submit(void *ctx)
 	return 0;
 }
 
-static int libhipfile_stream_reap(void *ctx, unsigned int min, unsigned int max,
-				  struct gpuaccel_io_event *events,
-				  const struct timespec *t)
+/*
+ * Collect failed and completed slots into events[n..max). Returns the new
+ * event count and sets *inflight if ops are still outstanding.
+ */
+static unsigned int libhipfile_stream_scan(struct libhipfile_stream_ctx *sc,
+					   struct gpuaccel_io_event *events,
+					   unsigned int n, unsigned int max,
+					   bool *inflight)
 {
-	struct libhipfile_stream_ctx *sc = ctx;
 	unsigned int i;
-	int n = 0, synced = 0, inflight;
 
-rescan:
-	inflight = 0;
-	for (i = 0; i < sc->depth && (unsigned int) n < max; i++) {
+	*inflight = false;
+	for (i = 0; i < sc->depth && n < max; i++) {
 		struct libhipfile_stream_slot *slot = &sc->slots[i];
 		hipError_t qs;
 
@@ -582,7 +584,7 @@ rescan:
 
 		qs = hipEventQuery(slot->event);
 		if (qs == hipErrorNotReady) {
-			inflight = 1;
+			*inflight = true;
 			continue;
 		}
 
@@ -600,15 +602,27 @@ rescan:
 		n++;
 	}
 
+	return n;
+}
+
+static int libhipfile_stream_reap(void *ctx, unsigned int min, unsigned int max,
+				  struct gpuaccel_io_event *events,
+				  const struct timespec *t)
+{
+	struct libhipfile_stream_ctx *sc = ctx;
+	unsigned int n;
+	bool inflight;
+
+	n = libhipfile_stream_scan(sc, events, 0, max, &inflight);
+
 	/*
 	 * Block rather than busy-spin: if fio wants more than are ready and ops
-	 * are still outstanding, drain the stream once and rescan.
+	 * are still outstanding, drain the stream and scan again.
 	 */
-	if ((unsigned int) n < min && inflight && !synced) {
-		synced = 1;
-		hipStreamSynchronize(sc->stream);
-		goto rescan;
-	}
+	if (n < min && inflight &&
+	    !libhipfile_check_runtime(hipStreamSynchronize(sc->stream),
+				      "hipStreamSynchronize"))
+		n = libhipfile_stream_scan(sc, events, n, max, &inflight);
 
 	return n;
 }
