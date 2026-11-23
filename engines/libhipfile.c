@@ -393,6 +393,7 @@ enum libhipfile_slot_state {
 struct libhipfile_stream_slot {
 	enum libhipfile_slot_state state;
 	struct io_u    *io_u;
+	uint64_t        seq;	/* submission order on the stream */
 	hipEvent_t      event;
 	hipFileHandle_t fh;
 	void           *dev_base;
@@ -408,6 +409,7 @@ struct libhipfile_stream_ctx {
 	hipStream_t                    stream;
 	struct libhipfile_stream_slot *slots;  /* depth slots */
 	unsigned int                   depth;
+	uint64_t                       seq;    /* next submission number */
 };
 
 static int libhipfile_stream_setup(struct thread_data *td, void **ctxp,
@@ -547,6 +549,7 @@ static int libhipfile_stream_submit(void *ctx)
 			continue;
 		}
 
+		slot->seq = sc->seq++;
 		slot->state = HF_SLOT_INFLIGHT;
 	}
 
@@ -556,16 +559,17 @@ static int libhipfile_stream_submit(void *ctx)
 
 /*
  * Collect failed and completed slots into events[n..max). Returns the new
- * event count and sets *inflight if ops are still outstanding.
+ * event count and sets *oldest to the outstanding op that was submitted
+ * first, or NULL if none was seen.
  */
 static unsigned int libhipfile_stream_scan(struct libhipfile_stream_ctx *sc,
 					   struct gpuaccel_io_event *events,
 					   unsigned int n, unsigned int max,
-					   bool *inflight)
+					   struct libhipfile_stream_slot **oldest)
 {
 	unsigned int i;
 
-	*inflight = false;
+	*oldest = NULL;
 	for (i = 0; i < sc->depth && n < max; i++) {
 		struct libhipfile_stream_slot *slot = &sc->slots[i];
 		hipError_t qs;
@@ -584,7 +588,8 @@ static unsigned int libhipfile_stream_scan(struct libhipfile_stream_ctx *sc,
 
 		qs = hipEventQuery(slot->event);
 		if (qs == hipErrorNotReady) {
-			*inflight = true;
+			if (!*oldest || slot->seq < (*oldest)->seq)
+				*oldest = slot;
 			continue;
 		}
 
@@ -610,19 +615,23 @@ static int libhipfile_stream_reap(void *ctx, unsigned int min, unsigned int max,
 				  const struct timespec *t)
 {
 	struct libhipfile_stream_ctx *sc = ctx;
+	struct libhipfile_stream_slot *oldest;
 	unsigned int n;
-	bool inflight;
 
-	n = libhipfile_stream_scan(sc, events, 0, max, &inflight);
+	n = libhipfile_stream_scan(sc, events, 0, max, &oldest);
 
 	/*
-	 * Block rather than busy-spin: if fio wants more than are ready and ops
-	 * are still outstanding, drain the stream and scan again.
+	 * Block rather than busy-spin if fio wants more than are ready. The
+	 * stream runs its ops in submission order, so wait for the oldest
+	 * outstanding one only. Draining the whole stream would reap every op
+	 * at the time the last one finished and inflate their clat.
 	 */
-	if (n < min && inflight &&
-	    !libhipfile_check_runtime(hipStreamSynchronize(sc->stream),
-				      "hipStreamSynchronize"))
-		n = libhipfile_stream_scan(sc, events, n, max, &inflight);
+	while (n < min && oldest) {
+		if (libhipfile_check_runtime(hipEventSynchronize(oldest->event),
+					     "hipEventSynchronize"))
+			break;
+		n = libhipfile_stream_scan(sc, events, n, max, &oldest);
+	}
 
 	return n;
 }
