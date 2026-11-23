@@ -431,7 +431,7 @@ static int libhipfile_stream_setup(struct thread_data *td, void **ctxp,
 
 	if (libhipfile_check_runtime(
 		    hipStreamCreateWithFlags(&sc->stream, hipStreamNonBlocking),
-		    "hipStreamCreateWithFlags") != 0)
+		    "hipStreamCreateWithFlags"))
 		goto err;
 
 	status = hipFileStreamRegister(sc->stream, 0);
@@ -443,7 +443,7 @@ static int libhipfile_stream_setup(struct thread_data *td, void **ctxp,
 
 	for (i = 0; i < depth; i++) {
 		if (libhipfile_check_runtime(hipEventCreate(&sc->slots[i].event),
-					     "hipEventCreate") != 0)
+					     "hipEventCreate"))
 			goto err_events;
 	}
 
@@ -541,7 +541,7 @@ static int libhipfile_stream_submit(void *ctx, unsigned int nr)
 		}
 
 		if (libhipfile_check_runtime(hipEventRecord(slot->event, sc->stream),
-					     "hipEventRecord") != 0) {
+					     "hipEventRecord")) {
 			/*
 			 * The op is on the stream but can't be tracked. Wait for
 			 * it so it no longer references the slot, then fail it.

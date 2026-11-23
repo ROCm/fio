@@ -159,7 +159,7 @@ int fio_gpuaccel_init(struct thread_data *td)
 			free(ad);
 			return 1;
 		}
-		if (ops->setup(td, &ad->ctx, depth) != 0) {
+		if (ops->setup(td, &ad->ctx, depth)) {
 			log_err("%s: async setup failed\n", be->name);
 			free(ad->queued_ios);
 			free(ad->events);
@@ -493,7 +493,7 @@ enum fio_q_status fio_gpuaccel_queue_async(struct thread_data *td,
 	switch (io_u->ddir) {
 	case DDIR_SYNC:
 		rc = fsync(io_u->file->fd);
-		if (rc != 0) {
+		if (rc) {
 			io_u->error = errno;
 			log_err("fsync: err=%d\n", errno);
 			td_verror(td, io_u->error, "fsync");
@@ -501,7 +501,7 @@ enum fio_q_status fio_gpuaccel_queue_async(struct thread_data *td,
 		return FIO_Q_COMPLETED;
 	case DDIR_DATASYNC:
 		rc = fdatasync(io_u->file->fd);
-		if (rc != 0) {
+		if (rc) {
 			io_u->error = errno;
 			log_err("fdatasync: err=%d\n", errno);
 			td_verror(td, io_u->error, "fdatasync");
@@ -517,7 +517,7 @@ enum fio_q_status fio_gpuaccel_queue_async(struct thread_data *td,
 	}
 
 	file_handle = FILE_ENG_DATA(io_u->file);
-	if (file_handle == NULL) {
+	if (!file_handle) {
 		io_u->error = EINVAL;
 		td_verror(td, EINVAL, "xfer");
 		return FIO_Q_COMPLETED;
@@ -531,7 +531,7 @@ enum fio_q_status fio_gpuaccel_queue_async(struct thread_data *td,
 
 	if (io_u->ddir == DDIR_WRITE) {
 		fio_gpuaccel_pre_write(td, o, io_u, gpu_offset);
-		if (io_u->error != 0) {
+		if (io_u->error) {
 			td_verror(td, io_u->error, "xfer");
 			return FIO_Q_COMPLETED;
 		}
@@ -540,7 +540,7 @@ enum fio_q_status fio_gpuaccel_queue_async(struct thread_data *td,
 	rc = ad->ops->prep(ad->ctx, io_u, file_handle, o->gpu_mem_ptr,
 			   io_u->xfer_buflen, io_u->offset, gpu_offset,
 			   io_u->ddir);
-	if (rc != 0) {
+	if (rc) {
 		io_u->error = EIO;
 		log_err("%s: async prep failed\n", be->name);
 		td_verror(td, io_u->error, "xfer");
@@ -562,7 +562,7 @@ int fio_gpuaccel_commit(struct thread_data *td)
 		return 0;
 
 	rc = ad->ops->submit(ad->ctx, ad->queued);
-	if (rc != 0) {
+	if (rc) {
 		/*
 		 * None of the staged io_us were submitted. Keep them at the head
 		 * of queued_ios, ->getevents completes them with EIO so fio sees
@@ -620,7 +620,7 @@ int fio_gpuaccel_getevents(struct thread_data *td, unsigned int min,
 		struct gpuaccel_io_event *ev = &ad->events[i];
 		struct io_u *io_u = ev->io_u;
 
-		if (ev->error != 0) {
+		if (ev->error) {
 			io_u->error = ev->error;
 			continue;
 		}
