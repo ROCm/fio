@@ -121,14 +121,14 @@ int fio_gpuaccel_init(struct thread_data *td)
 		return 1;
 
 	/*
-	 * POSIX I/O has no async path; force synchronous submission and warn if
-	 * the user asked for batch or stream.
+	 * POSIX I/O has no async path. Fail rather than fall back to sync, the
+	 * job would otherwise measure a different mode than the one requested.
 	 */
 	if (o->io_mode == IO_POSIX &&
 	    (o->submit_mode == SUBMIT_BATCH || o->submit_mode == SUBMIT_STREAM)) {
-		log_err("%s: hipfile_mode batch/stream requires rocm_io=hipfile, "
-			"forcing sync\n", be->name);
-		o->submit_mode = SUBMIT_SYNC;
+		log_err("%s: batch and stream submission are not supported with "
+			"POSIX I/O\n", be->name);
+		return 1;
 	}
 
 	/* submit_mode 0 (backends without the option, e.g. libcufile) means sync */

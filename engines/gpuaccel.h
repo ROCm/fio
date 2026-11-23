@@ -23,8 +23,8 @@ enum {
 
 enum {
 	SUBMIT_SYNC   = 1,	/* synchronous ->queue (default) */
-	SUBMIT_BATCH  = 2,	/* async via hipfile batch API */
-	SUBMIT_STREAM = 3	/* async via hipfile stream API */
+	SUBMIT_BATCH  = 2,	/* async via the backend's batch ops */
+	SUBMIT_STREAM = 3	/* async via the backend's stream ops */
 };
 
 /* One reaped async completion, handed back to the gpuaccel glue by a backend. */
