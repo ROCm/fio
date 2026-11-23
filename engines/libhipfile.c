@@ -387,7 +387,8 @@ static const struct gpuaccel_async_ops libhipfile_batch_ops = {
 enum {
 	HF_SLOT_FREE = 0,
 	HF_SLOT_STAGED,
-	HF_SLOT_INFLIGHT
+	HF_SLOT_INFLIGHT,
+	HF_SLOT_FAILED		/* submit failed, reaped with EIO */
 };
 
 struct libhipfile_stream_slot {
@@ -512,7 +513,6 @@ static int libhipfile_stream_submit(void *ctx, unsigned int nr)
 {
 	struct libhipfile_stream_ctx *sc = ctx;
 	unsigned int i;
-	int ret = 0;
 
 	for (i = 0; i < sc->depth; i++) {
 		struct libhipfile_stream_slot *slot = &sc->slots[i];
@@ -536,23 +536,27 @@ static int libhipfile_stream_submit(void *ctx, unsigned int nr)
 			log_err("hipFile%sAsync: err=%d:%s\n",
 				slot->ddir == DDIR_WRITE ? "Write" : "Read",
 				status.err, fio_libhipfile_get_hip_error(status));
-			slot->state = HF_SLOT_FREE;
-			ret = -1;
+			slot->state = HF_SLOT_FAILED;
 			continue;
 		}
 
 		if (libhipfile_check_runtime(hipEventRecord(slot->event, sc->stream),
 					     "hipEventRecord") != 0) {
-			slot->state = HF_SLOT_FREE;
-			ret = -1;
+			/*
+			 * The op is on the stream but can't be tracked. Wait for
+			 * it so it no longer references the slot, then fail it.
+			 */
+			hipStreamSynchronize(sc->stream);
+			slot->state = HF_SLOT_FAILED;
 			continue;
 		}
 
 		slot->state = HF_SLOT_INFLIGHT;
 	}
 
+	/* failed slots are completed with EIO by ->reap */
 	(void) nr;
-	return ret;
+	return 0;
 }
 
 static int libhipfile_stream_reap(void *ctx, unsigned int min, unsigned int max,
@@ -568,6 +572,15 @@ rescan:
 	for (i = 0; i < sc->depth && (unsigned int) n < max; i++) {
 		struct libhipfile_stream_slot *slot = &sc->slots[i];
 		hipError_t qs;
+
+		if (slot->state == HF_SLOT_FAILED) {
+			events[n].io_u = slot->io_u;
+			events[n].ret = 0;
+			events[n].error = EIO;
+			slot->state = HF_SLOT_FREE;
+			n++;
+			continue;
+		}
 
 		if (slot->state != HF_SLOT_INFLIGHT)
 			continue;

@@ -30,7 +30,9 @@ struct gpuaccel_async_data {
 	void                     *ctx;        /* backend-private context */
 	unsigned int              depth;
 	unsigned int              queued;     /* staged since last commit */
-	struct io_u             **queued_ios; /* staged io_us awaiting commit */
+	unsigned int              failed;     /* submit failed, awaiting reap */
+	/* failed io_us first, followed by the staged io_us awaiting commit */
+	struct io_u             **queued_ios;
 	struct gpuaccel_io_event *events;     /* reaped, indexed by ->event() */
 	unsigned int              nevents;
 };
@@ -522,7 +524,7 @@ enum fio_q_status fio_gpuaccel_queue_async(struct thread_data *td,
 		return FIO_Q_COMPLETED;
 	}
 
-	if (ad->queued >= ad->depth)
+	if (ad->failed + ad->queued >= ad->depth)
 		return FIO_Q_BUSY;
 
 	gpu_offset = fio_gpuaccel_async_gpu_offset(io_u);
@@ -546,7 +548,7 @@ enum fio_q_status fio_gpuaccel_queue_async(struct thread_data *td,
 		return FIO_Q_COMPLETED;
 	}
 
-	ad->queued_ios[ad->queued++] = io_u;
+	ad->queued_ios[ad->failed + ad->queued++] = io_u;
 	return FIO_Q_QUEUED;
 }
 
@@ -562,9 +564,15 @@ int fio_gpuaccel_commit(struct thread_data *td)
 
 	rc = ad->ops->submit(ad->ctx, ad->queued);
 	if (rc != 0) {
+		/*
+		 * None of the staged io_us were submitted. Keep them at the head
+		 * of queued_ios, ->getevents completes them with EIO so fio sees
+		 * an ordinary I/O error rather than io_us that never complete.
+		 */
 		log_err("%s: async submit failed\n", be->name);
-		td_verror(td, EIO, "commit");
-		return -1;
+		ad->failed += ad->queued;
+		ad->queued = 0;
+		return 0;
 	}
 
 	/*
@@ -588,6 +596,21 @@ int fio_gpuaccel_getevents(struct thread_data *td, unsigned int min,
 
 	if (max > ad->depth)
 		max = ad->depth;
+
+	/* complete io_us whose submit failed before asking the backend */
+	if (ad->failed) {
+		for (n = 0; ad->failed && (unsigned int)n < max; n++) {
+			struct io_u *io_u = ad->queued_ios[--ad->failed];
+
+			/* keep the staged io_us right behind the failed ones */
+			ad->queued_ios[ad->failed] =
+				ad->queued_ios[ad->failed + ad->queued];
+			io_u->error = EIO;
+			ad->events[n].io_u = io_u;
+		}
+		ad->nevents = n;
+		return n;
+	}
 
 	n = ad->ops->reap(ad->ctx, min, max, ad->events, t);
 	if (n < 0) {
