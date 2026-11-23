@@ -166,6 +166,15 @@ int fio_gpuaccel_init(struct thread_data *td)
 			return 1;
 		}
 		td->io_ops_data = ad;
+	} else {
+		/*
+		 * ->queue completes every I/O inline for this job. Flag only this
+		 * job as synchronous, the ioengine_ops are shared with jobs that
+		 * may use an async submission mode. Without the flag fio stamps
+		 * issue_time after ->queue returns, which accounts the whole
+		 * I/O as slat and leaves clat near zero.
+		 */
+		td->flags |= (unsigned long long)FIO_SYNCIO << TD_ENG_FLAG_SHIFT;
 	}
 
 	return 0;
@@ -458,8 +467,12 @@ enum fio_q_status fio_gpuaccel_queue_async(struct thread_data *td,
 	int rc;
 
 	/* Sync submission (or POSIX) keeps the original blocking path. */
-	if (o->submit_mode == SUBMIT_SYNC || !ad)
+	if (o->submit_mode == SUBMIT_SYNC || !ad) {
+		/* td_io_queue() skips these for engines that have a ->commit */
+		io_u_mark_submit(td, 1);
+		io_u_mark_complete(td, 1);
 		return fio_gpuaccel_queue(td, io_u);
+	}
 
 	fio_ro_check(td, io_u);
 
@@ -542,9 +555,8 @@ int fio_gpuaccel_commit(struct thread_data *td)
 	}
 
 	/*
-	 * issue_time is stamped generically by td_io_queue() since we don't set
-	 * FIO_ASYNCIO_SETS_ISSUE_TIME (the engine serves both sync-completed and
-	 * async-queued io_us through one ->queue).
+	 * issue_time is stamped by td_io_queue() once ->queue returns, async
+	 * jobs set neither FIO_SYNCIO nor FIO_ASYNCIO_SETS_ISSUE_TIME.
 	 */
 	io_u_mark_submit(td, ad->queued);
 	ad->queued = 0;
