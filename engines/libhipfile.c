@@ -435,7 +435,14 @@ static int libhipfile_stream_setup(struct thread_data *td, void **ctxp,
 		    "hipStreamCreateWithFlags"))
 		goto err;
 
-	status = hipFileStreamRegister(sc->stream, 0);
+	/*
+	 * Size and offsets are final when an op is submitted, let hipFile
+	 * capture them then. Not page aligned: bs doesn't have to be.
+	 */
+	status = hipFileStreamRegister(sc->stream,
+				       HIPFILE_STREAM_FIXED_BUF_OFFSET |
+				       HIPFILE_STREAM_FIXED_FILE_OFFSET |
+				       HIPFILE_STREAM_FIXED_FILE_SIZE);
 	if (status.err != hipFileSuccess) {
 		log_err("hipFileStreamRegister: err=%d:%s\n", status.err,
 			fio_libhipfile_get_hip_error(status));
