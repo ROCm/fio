@@ -250,6 +250,7 @@ static int libhipfile_batch_setup(struct thread_data *td, void **ctxp,
 {
 	struct libhipfile_batch_ctx *bc;
 	hipFileError_t status;
+	int ret;
 
 	bc = calloc(1, sizeof(*bc));
 	if (!bc)
@@ -259,24 +260,26 @@ static int libhipfile_batch_setup(struct thread_data *td, void **ctxp,
 	bc->params = calloc(depth, sizeof(*bc->params));
 	bc->events = calloc(depth, sizeof(*bc->events));
 	if (!bc->params || !bc->events) {
-		free(bc->params);
-		free(bc->events);
-		free(bc);
-		return ENOMEM;
+		ret = ENOMEM;
+		goto err;
 	}
 
 	status = hipFileBatchIOSetUp(&bc->batch, depth);
 	if (status.err != hipFileSuccess) {
 		log_err("hipFileBatchIOSetUp: err=%d:%s\n", status.err,
 			fio_libhipfile_get_hip_error(status));
-		free(bc->params);
-		free(bc->events);
-		free(bc);
-		return EINVAL;
+		ret = EINVAL;
+		goto err;
 	}
 
 	*ctxp = bc;
 	return 0;
+
+err:
+	free(bc->params);
+	free(bc->events);
+	free(bc);
+	return ret;
 }
 
 static void libhipfile_batch_destroy(struct thread_data *td, void *ctx)

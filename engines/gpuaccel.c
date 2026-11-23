@@ -91,6 +91,7 @@ int fio_gpuaccel_init(struct thread_data *td)
 {
 	struct gpuaccel_options *o = td->eo;
 	const struct gpuaccel_backend *be = o->backend;
+	struct gpuaccel_async_data *ad;
 	int initialized;
 
 	pthread_mutex_lock(be->running_lock);
@@ -134,7 +135,6 @@ int fio_gpuaccel_init(struct thread_data *td)
 	if (o->submit_mode == SUBMIT_BATCH || o->submit_mode == SUBMIT_STREAM) {
 		const struct gpuaccel_async_ops *ops =
 			o->submit_mode == SUBMIT_BATCH ? be->batch : be->stream;
-		struct gpuaccel_async_data *ad;
 		unsigned int depth = td->o.iodepth;
 
 		if (!ops) {
@@ -154,17 +154,11 @@ int fio_gpuaccel_init(struct thread_data *td)
 		ad->queued_ios = calloc(depth, sizeof(*ad->queued_ios));
 		if (!ad->events || !ad->queued_ios) {
 			log_err("%s: async data calloc failed\n", be->name);
-			free(ad->queued_ios);
-			free(ad->events);
-			free(ad);
-			return 1;
+			goto err_async;
 		}
 		if (ops->setup(td, &ad->ctx, depth)) {
 			log_err("%s: async setup failed\n", be->name);
-			free(ad->queued_ios);
-			free(ad->events);
-			free(ad);
-			return 1;
+			goto err_async;
 		}
 		td->io_ops_data = ad;
 	} else {
@@ -179,6 +173,12 @@ int fio_gpuaccel_init(struct thread_data *td)
 	}
 
 	return 0;
+
+err_async:
+	free(ad->queued_ios);
+	free(ad->events);
+	free(ad);
+	return 1;
 }
 
 static inline int fio_gpuaccel_pre_write(struct thread_data *td,
