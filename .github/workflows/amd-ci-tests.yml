@@ -1,0 +1,70 @@
+name: AMD CI Tests
+
+# Checks a change to the fork's own CI: lints the AMD workflows and scripts,
+# runs the tests of the scripts, and runs the VM tests against master with
+# the workflow and scripts of the pull request. Upstream's workflows and
+# scripts are not checked; they are not this repository's to change.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/amd-*.yml
+      - .github/amd-*.txt
+      - ci/amd/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amd-ci-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ACTIONLINT_VERSION: 1.7.12
+  ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+
+jobs:
+  lint:
+    name: Lint and script tests
+    if: github.repository != 'axboe/fio'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          sparse-checkout: |
+            .github/workflows
+            ci/amd
+          persist-credentials: false
+
+      - name: Install actionlint
+        run: |
+          set -euo pipefail
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          mkdir -p "${RUNNER_TEMP}/actionlint"
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/actionlint" actionlint
+          echo "${RUNNER_TEMP}/actionlint" >> "$GITHUB_PATH"
+
+      # The runner image has shellcheck, which actionlint runs on each script.
+      - name: Lint the workflows
+        run: actionlint -color .github/workflows/amd-*.yml
+
+      - name: Lint the scripts
+        run: shellcheck ci/amd/*.sh
+
+      - name: Test the scripts
+        run: python3 -m unittest discover -s ci/amd/tests -v
+
+  vm:
+    name: VM tests of master
+    if: github.repository != 'axboe/fio'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/amd-vm-tests.yml
+    with:
+      ref: master
+      artifact-suffix: -pull-request

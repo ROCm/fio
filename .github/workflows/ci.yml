@@ -1,7 +1,11 @@
 name: CI
 
 on:
+  # ROCm fork: pull requests are how master-amd changes, so only a push to it
+  # starts this, not a push to the branch of a pull request as well.
   push:
+    branches:
+      - master-amd
   pull_request:
   workflow_dispatch:
 

@@ -1,0 +1,7 @@
+# Branches of this repository that the AMD Nightly workflow builds and tests,
+# one per line. The copy on the default branch is the one that is read.
+# The default branch itself holds no change to fio and is not listed.
+# See ci/amd/README.md.
+master
+# Every branch being prepared for upstream fio.
+for-upstream/*
