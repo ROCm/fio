@@ -38,11 +38,14 @@ jobs:
     if: ${{ (vars.AMD_NIGHTLY_ENABLED == 'true' || github.event_name == 'workflow_dispatch') && !(github.event_name == 'workflow_dispatch' && inputs.skip-sync) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      skipped: ${{ steps.sync.outputs.skipped }}
     steps:
       # master-amd is never pushed to: what it lacks reaches it as a pull
       # request that a maintainer merges. The pushes below are a fast-forward
       # of the mirror and updates of the pull request's head branch.
       - name: Fast-forward master and open the pull request into master-amd
+        id: sync
         env:
           # A secret cannot be tested in a job's "if".
           SYNC_TOKEN: ${{ secrets.AMD_SYNC_TOKEN }}
@@ -54,6 +57,7 @@ jobs:
           set -euo pipefail
           if [ -z "${SYNC_TOKEN:-}" ]; then
             echo "::warning title=Sync skipped::the secret AMD_SYNC_TOKEN is not set, so ${MIRROR} was not resynced with upstream. The branches are tested as they are."
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           fail() {
@@ -318,7 +322,8 @@ jobs:
           BRANCHES: ${{ needs.branches.outputs.branches }}
           STAMP: ${{ needs.branches.outputs.stamp }}
           UPSTREAM_SHA: ${{ needs.branches.outputs.upstream-sha }}
-          SYNC_RESULT: ${{ needs.sync.result }}
+          # The job succeeds when it has no token and does nothing.
+          SYNC_RESULT: ${{ needs.sync.outputs.skipped == 'true' && 'skipped' || needs.sync.result }}
         run: |
           set -euo pipefail
           python3 -I - <<'EOF'
