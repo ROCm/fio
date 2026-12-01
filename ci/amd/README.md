@@ -7,7 +7,9 @@ in [.github/README.md](../../.github/README.md).
 
 None of this is meant for upstream fio. It lives at paths upstream does not
 use (`ci/amd/`, `.github/workflows/amd-*.yml`, `.github/amd-*.txt`,
-`.github/README.md`) so that merging upstream never conflicts with it.
+`.github/README.md`) so that merging upstream never conflicts with it. The
+one change to upstream's files is described under
+[Upstream's workflows](#upstreams-workflows).
 
 ## Files
 
@@ -121,10 +123,34 @@ The sync job is the only user of the secret. Everything else runs with the
 workflow's own token: read-only, except in the report job, which has
 `contents: write` to push to `gh-pages`.
 
-Upstream's own workflows (`CI`, `QEMU`, `CIFuzz`) run on every push and
-pull request in the fork as they do upstream, including each time the
-mirror moves. They need nothing from AMD and can be left on. To switch one
-off in the fork without changing its file:
+## Upstream's workflows
+
+Upstream's own workflows (`CI`, `QEMU`, `CIFuzz`) run in the fork as they
+do upstream, including each time the mirror moves. They need nothing from
+AMD and can be left on.
+
+`CI` and `QEMU` start on a push and on a pull request. A pull request from
+a branch of this repository is both, so each push to it ran them twice. On
+`master-amd` their `push` trigger is limited to `master-amd` itself:
+
+```yaml
+on:
+  push:
+    branches:
+      - master-amd
+  pull_request:
+```
+
+A pull request into `master-amd` then runs them once, on the merge of the
+pull request with `master-amd`, and merging it runs them once more on
+`master-amd`. `master` and the `for-upstream/` branches have upstream's
+files as they are, so a push to one of them still runs both workflows.
+This is the only change the fork makes to a file of upstream's. If
+upstream changes the `on:` block of those workflows, the sync pull request
+conflicts there and the limit has to be put back by hand.
+
+To switch one of these workflows off in the fork without changing its
+file:
 
 ```bash
 gh workflow disable qemu.yml
