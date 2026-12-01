@@ -129,25 +129,42 @@ Upstream's own workflows (`CI`, `QEMU`, `CIFuzz`) run in the fork as they
 do upstream, including each time the mirror moves. They need nothing from
 AMD and can be left on.
 
-`CI` and `QEMU` start on a push and on a pull request. A pull request from
-a branch of this repository is both, so each push to it ran them twice. On
-`master-amd` their `push` trigger is limited to `master-amd` itself:
+They test fio itself, which a change to the fork's CI does not touch, and
+`CI` and `QEMU` take the better part of an hour. So on `master-amd` their
+triggers are narrowed in two ways:
 
 ```yaml
 on:
   push:
     branches:
       - master-amd
+    paths-ignore:
+      - .github/workflows/amd-*.yml
+      - .github/amd-*.txt
+      - .github/README.md
+      - ci/amd/**
   pull_request:
+    paths-ignore:
+      # the same four
 ```
 
-A pull request into `master-amd` then runs them once, on the merge of the
-pull request with `master-amd`, and merging it runs them once more on
-`master-amd`. `master` and the `for-upstream/` branches have upstream's
-files as they are, so a push to one of them still runs both workflows.
-This is the only change the fork makes to a file of upstream's. If
-upstream changes the `on:` block of those workflows, the sync pull request
-conflicts there and the limit has to be put back by hand.
+- **Paths.** A push or a pull request that changes nothing but the fork's
+  own CI files starts none of the three. One that changes anything else
+  does: the sync pull request, or a change to one of upstream's workflows.
+- **Branches.** `CI` and `QEMU` start on a push and on a pull request, and
+  a pull request from a branch of this repository is both. Their `push`
+  trigger is limited to `master-amd`, so that such a pull request runs
+  them once, on its merge with `master-amd`, and not twice.
+
+`master` and the `for-upstream/` branches have upstream's files as they
+are, so a push to one of them still runs `CI` and `QEMU`. That is where
+they earn their keep in the fork: on AMD's changes to fio itself.
+
+These triggers are the only change the fork makes to files of upstream's.
+If upstream changes the `on:` block of one of them, the sync pull request
+conflicts there and the narrowing has to be put back by hand. Do not make
+a job of these workflows a required check of `master-amd`: a pull request
+they are not started for would wait for it for ever.
 
 To switch one of these workflows off in the fork without changing its
 file:
@@ -162,6 +179,9 @@ A pull request that changes the fork's CI runs `AMD CI Tests`: actionlint
 over the AMD workflows, shellcheck over `ci/amd/*.sh`, the tests in
 `ci/amd/tests/`, and the VM tests of `master` with the workflow and scripts
 of the pull request.
+
+Upstream's workflows do not run on such a pull request, unless it also
+changes something else.
 
 The sync pull request changes none of those paths, so only upstream's
 workflows run on it.

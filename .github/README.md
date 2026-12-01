@@ -39,9 +39,9 @@ AMD's work is kept in two places:
   infrastructure: the nightly and the tests that run in a QEMU guest with
   an emulated AMD GPU (`.github/workflows/amd-*.yml`, `ci/amd/`), and this
   file. They sit at paths upstream does not use, so that merging upstream
-  does not conflict with them. The one exception is the `push` trigger of
-  two upstream workflows, `ci.yml` and `qemu.yml`, which is limited to
-  `master-amd` so that a pull request does not run them twice.
+  does not conflict with them. The one exception is the triggers of
+  upstream's three workflows, `ci.yml`, `qemu.yml` and `cifuzz.yml`, which
+  are narrowed so that a change to the fork's CI does not run them.
 
 The workflows on `master-amd` build and test `master` and the
 `for-upstream/` branches; they do not test `master-amd` itself, which has
