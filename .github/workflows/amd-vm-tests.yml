@@ -1,0 +1,137 @@
+name: AMD VM Tests
+
+# Builds one branch of this repository in a QEMU guest with an emulated AMD
+# GPU and runs the tests that need one: the libhipfile ioengine and io_uring
+# dmabuf buffers in GPU memory. The guest is booted by qemu-tool-action and
+# the tests are run by ci/amd/vm-tests.sh of the branch this workflow is on,
+# not of the branch under test. See ci/amd/README.md.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Branch, tag or commit of this repository to build and test.
+        required: true
+        type: string
+      artifact-suffix:
+        description: Appended to the name of the results artifact, to tell the runs of one workflow apart.
+        required: false
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit of this repository to build and test.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  vm:
+    name: Emulated AMD GPU
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the CI scripts
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: ci-src
+          sparse-checkout: ci/amd
+          persist-credentials: false
+
+      - name: Check out fio
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.ref }}
+          path: fio
+          persist-credentials: false
+
+      - name: Record what is tested
+        id: source
+        run: echo "sha=$(git -C fio rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # One guest with an emulated AMD GPU and three NVMe namespaces that
+      # can reach the memory of the GPU.
+      - name: Start VM
+        id: fleet
+        uses: sbates130272/qemu-tool-action@a7468c9e32d6f8f8a323d1e6861a136b8a6fa44c # v2.2.0
+        with:
+          qemu-tool-version: 3.0.0
+          vm-count: 1
+          gpu: required
+          fleet: |
+            vm-nvme: 3
+          copy: |
+            fio:workspace
+            ci-src/ci/amd:amd-ci
+
+      - name: Build and test fio on guest
+        id: tests
+        uses: sbates130272/qemu-tool-action@a7468c9e32d6f8f8a323d1e6861a136b8a6fa44c # v2.2.0
+        with:
+          operation: exec
+          working-directory: workspace
+          run: ~/amd-ci/vm-tests.sh ~/amd-ci/results.json
+          fetch: |
+            amd-ci/results.json
+
+      # Also when the guest never booted: the report then has the reason
+      # instead of a missing artifact.
+      - name: Write the results
+        if: always()
+        env:
+          FETCHED: ${{ steps.tests.outputs.fetch-dir }}
+          REF: ${{ inputs.ref }}
+          SHA: ${{ steps.source.outputs.sha }}
+          BOOT: ${{ steps.fleet.outcome }}
+        run: |
+          set -euo pipefail
+          found=""
+          if [ -n "$FETCHED" ]; then
+            found=$(find "$FETCHED" -name results.json -print -quit)
+          fi
+          python3 -I - "$found" <<'EOF'
+          import json
+          import os
+          import sys
+
+          results = {"schema": 1, "kernel": None, "tests": []}
+          if sys.argv[1]:
+              with open(sys.argv[1]) as stream:
+                  results = json.load(stream)
+          elif os.environ["BOOT"] != "success":
+              results["error"] = "the guest did not boot"
+          else:
+              results["error"] = "the tests left no results"
+          results["ref"] = os.environ["REF"]
+          results["sha"] = os.environ["SHA"] or None
+          results["run_url"] = "{}/{}/actions/runs/{}".format(
+              os.environ["GITHUB_SERVER_URL"], os.environ["GITHUB_REPOSITORY"],
+              os.environ["GITHUB_RUN_ID"])
+          with open("results.json", "w") as stream:
+              json.dump(results, stream, indent=1)
+              stream.write("\n")
+
+          lines = ["| Test | Result | Seconds |", "| --- | --- | --- |"]
+          for test in results["tests"]:
+              result = test["status"]
+              if test.get("reason"):
+                  result += ": " + test["reason"]
+              lines.append(f"| {test['name']} | {result} | {test['seconds']} |")
+          if results.get("error"):
+              lines = [results["error"]]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
+              stream.write(f"`{results['ref']}` at `{(results['sha'] or '')[:8]}`, "
+                           f"Linux {results['kernel']}\n\n")
+              stream.write("\n".join(lines) + "\n")
+          EOF
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: amd-vm-results${{ inputs.artifact-suffix }}
+          path: results.json
+          if-no-files-found: error
