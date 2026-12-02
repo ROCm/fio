@@ -7,7 +7,19 @@ on:
   push:
     branches:
       - master-amd
+    # ROCm fork: a change to nothing but the fork's own CI does not start this.
+    paths-ignore:
+      - .github/workflows/amd-*.yml
+      - .github/amd-*.txt
+      - .github/README.md
+      - ci/amd/**
   pull_request:
+    # ROCm fork: a change to nothing but the fork's own CI does not start this.
+    paths-ignore:
+      - .github/workflows/amd-*.yml
+      - .github/amd-*.txt
+      - .github/README.md
+      - ci/amd/**
 
 jobs:
   qemu-guest:
