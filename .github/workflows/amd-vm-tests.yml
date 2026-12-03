@@ -61,8 +61,11 @@ jobs:
           qemu-tool-version: 3.0.0
           vm-count: 1
           gpu: required
+          # The guest image is named here because no release of qemu-tool
+          # names this one yet. Drop the line when one does.
           fleet: |
             vm-nvme: 3
+            backing-ref: docker.io/sbates130272/qemu-tool-rocm-golden:20261202.gfa32148
           copy: |
             fio:workspace
             ci-src/ci/amd:amd-ci
