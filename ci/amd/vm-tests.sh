@@ -15,14 +15,14 @@ set -u
 RESULTS=${1:?usage: vm-tests.sh results.json}
 # Scratch namespaces: two for the tests that take block devices, one for a
 # filesystem. The guest's own disk is not an NVMe device.
-DMABUF_DEVS="/dev/nvme0n1 /dev/nvme1n1"
-FS_DEV=/dev/nvme2n1
+DMABUF_DEVS=${AMD_CI_DMABUF_DEVS:-/dev/nvme0n1 /dev/nvme1n1}
+FS_DEV=${AMD_CI_FS_DEV:-/dev/nvme2n1}
 FS_DIR=/mnt/amd-ci
-# io_uring registers a dmabuf from this kernel on
-DMABUF_KERNEL=7.4
 # Longest a test may take. A fio that hangs in the GPU runtime does not act
 # on SIGTERM, so it is killed.
 LIMIT="timeout --signal=KILL 900"
+
+NO_DMABUF="io_uring of the guest's kernel, $(uname -r), does not register a dmabuf"
 
 rows=$(mktemp)
 failed=0
@@ -60,8 +60,24 @@ skip() {
     record "$1" skipped 0 "$2"
 }
 
+# Whether io_uring takes a dmabuf as a registered buffer. fio asks for
+# IORING_FEAT_REGBUF_TYPES among the features that io_uring_setup() reports,
+# and so does this. The version of the kernel does not say: the feature is
+# in Linux 7.4, and a distribution kernel may have it earlier or not at all.
 kernel_has_dmabuf() {
-    [ "$(printf '%s\n' "${DMABUF_KERNEL}" "$(uname -r)" | sort -V | head -n1)" = "${DMABUF_KERNEL}" ]
+    python3 - << 'PROBE'
+import ctypes
+import sys
+
+IO_URING_SETUP = 425
+IORING_FEAT_REGBUF_TYPES = 1 << 18
+
+# struct io_uring_params is 120 bytes; features is its sixth 32 bit field.
+params = (ctypes.c_uint32 * 30)()
+fd = ctypes.CDLL(None, use_errno=True).syscall(IO_URING_SETUP, 4,
+                                               ctypes.byref(params))
+sys.exit(0 if fd >= 0 and params[5] & IORING_FEAT_REGBUF_TYPES else 1)
+PROBE
 }
 
 has_option() {
@@ -111,7 +127,7 @@ dmabuf_test() {
     elif [ "${exporter}" = rocm ] && ! has_option --enable-rocm-dmabuf; then
         skip "${name}" "the branch has no dmabuf=rocm"
     elif ! kernel_has_dmabuf; then
-        skip "${name}" "needs Linux ${DMABUF_KERNEL}, the guest has $(uname -r)"
+        skip "${name}" "${NO_DMABUF}"
     else
         # shellcheck disable=SC2086
         run "${name}" sudo ${LIMIT} python3 t/io_uring_dmabuf.py --fio ./fio \
@@ -126,7 +142,7 @@ dmabuf_example() {
     if [ ! -f "${job}" ]; then
         skip "${name}" "the branch has no ${job}"
     elif ! kernel_has_dmabuf; then
-        skip "${name}" "needs Linux ${DMABUF_KERNEL}, the guest has $(uname -r)"
+        skip "${name}" "${NO_DMABUF}"
     else
         # shellcheck disable=SC2086
         run "${name}" sudo ${LIMIT} ./fio "${job}"

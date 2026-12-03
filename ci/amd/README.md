@@ -63,8 +63,8 @@ and then runs:
 | --- | --- |
 | `t/libhipfile.py`, on an ext4 filesystem on the third namespace | The script on the branch; fio built with libhipfile |
 | `examples/libhipfile-hipfile.fio` and `examples/libhipfile-posix.fio`, with 1 thread per job instead of 16, and the second with 4M instead of 1G per thread | fio built with libhipfile |
-| `t/io_uring_dmabuf.py` with `--dmabuf rocm` and with `--dmabuf udmabuf`, on the first two namespaces | The script on the branch; Linux 7.4 in the guest; for `rocm`, the `--enable-rocm-dmabuf` option |
-| `examples/dmabuf-rocm.fio` and `examples/dmabuf.fio` | The job file on the branch; Linux 7.4 in the guest |
+| `t/io_uring_dmabuf.py` with `--dmabuf rocm` and with `--dmabuf udmabuf`, on the first two namespaces | The script on the branch; a kernel that registers a dmabuf with io_uring; for `rocm`, the `--enable-rocm-dmabuf` option |
+| `examples/dmabuf-rocm.fio` and `examples/dmabuf.fio` | The job file on the branch; a kernel that registers a dmabuf with io_uring |
 
 A test whose needs are not met is recorded as skipped, with the reason, and
 does not fail the branch. That is how one script serves `master` and every
@@ -77,11 +77,23 @@ storage and the GPU fails instead of passing some other way. That path
 needs the KFD AIS ioctl of the GPU driver, which the out of tree amdgpu of
 the guest image has.
 
-The guest image decides what can run. The image qemu-tool 3.0.0 names has
-Linux 7.2, so the dmabuf tests are skipped until the workflow uses an image
-with a kernel that can register a dmabuf with io_uring and an amdgpu for
-it. Change `qemu-tool-version`, or name the image with a `backing-ref` line
-under `fleet`, in `amd-vm-tests.yml`.
+The guest image decides what can run, and `amd-vm-tests.yml` names it
+with a `backing-ref` line under `fleet`, because no release of qemu-tool
+names the current one yet: `qemu-tool-rocm-golden:20261202.gfa32148`, with
+the kernel `7.2.6-dmabuf` and the out of tree amdgpu. The container images
+of QEMU and the device servers are the ones qemu-tool 3.0.0 names.
+
+Whether the dmabuf tests can run is asked of the kernel, not read off its
+version: the script calls `io_uring_setup()` and looks for
+`IORING_FEAT_REGBUF_TYPES`, the feature fio itself requires. That is in
+Linux 7.4. The kernel of the current image does not report it, so the
+dmabuf tests are skipped there, and fio built from the dma-buf branch
+refuses `dmabuf=` on it with "this kernel does not support dmabuf
+registered buffers for io_uring". They start to run with the first image
+whose kernel reports the feature, without a change here.
+
+The block devices the script uses can be changed for a guest that has
+fewer, with `AMD_CI_DMABUF_DEVS` and `AMD_CI_FS_DEV` in its environment.
 
 The examples are not run with their 16 threads per job. With an emulated
 GPU that many threads sharing it hang in the HIP runtime now and then,
