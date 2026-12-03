@@ -1,0 +1,151 @@
+{
+ "schema": 1,
+ "run_id": 47038340305,
+ "run_attempt": 1,
+ "repository": "ROCm/fio",
+ "stamp": "20261203T045209Z",
+ "upstream_master_sha": "14cb88074d190c5193ad062660ea31ce4aae57b0",
+ "sync": "skipped",
+ "branches": [
+  {
+   "branch": "master",
+   "slug": "master",
+   "sha": "bbaaade1e3e0f6b624ae48429df67df3c9764070",
+   "passed": true,
+   "reason": null,
+   "results": {
+    "schema": 1,
+    "kernel": "7.2.6-070206-generic",
+    "tests": [
+     {
+      "name": "build",
+      "status": "passed",
+      "seconds": 18,
+      "reason": null
+     },
+     {
+      "name": "filesystem for libhipfile",
+      "status": "passed",
+      "seconds": 7,
+      "reason": null
+     },
+     {
+      "name": "libhipfile tests",
+      "status": "skipped",
+      "seconds": 0,
+      "reason": "the branch has no t/libhipfile.py"
+     },
+     {
+      "name": "libhipfile example, hipFile IO",
+      "status": "passed",
+      "seconds": 2,
+      "reason": null
+     },
+     {
+      "name": "libhipfile example, POSIX IO",
+      "status": "passed",
+      "seconds": 1,
+      "reason": null
+     },
+     {
+      "name": "io_uring dmabuf tests, GPU memory",
+      "status": "skipped",
+      "seconds": 0,
+      "reason": "the branch has no t/io_uring_dmabuf.py"
+     },
+     {
+      "name": "io_uring dmabuf tests, udmabuf",
+      "status": "skipped",
+      "seconds": 0,
+      "reason": "the branch has no t/io_uring_dmabuf.py"
+     },
+     {
+      "name": "io_uring dmabuf example, GPU memory",
+      "status": "skipped",
+      "seconds": 0,
+      "reason": "the branch has no examples/dmabuf-rocm.fio"
+     },
+     {
+      "name": "io_uring dmabuf example, udmabuf",
+      "status": "skipped",
+      "seconds": 0,
+      "reason": "needs Linux 7.4, the guest has 7.2.6-070206-generic"
+     }
+    ],
+    "ref": "bbaaade1e3e0f6b624ae48429df67df3c9764070",
+    "sha": "bbaaade1e3e0f6b624ae48429df67df3c9764070",
+    "run_url": "https://github.com/ROCm/fio/actions/runs/47038340305"
+   }
+  },
+  {
+   "branch": "for-upstream/feat/rocm-dma-buf",
+   "slug": "for-upstream-feat-rocm-dma-buf",
+   "sha": "98464a704c4ee3306f2f08cec5d7bc9abda0a785",
+   "passed": true,
+   "reason": null,
+   "results": {
+    "schema": 1,
+    "kernel": "7.2.6-070206-generic",
+    "tests": [
+     {
+      "name": "build",
+      "status": "passed",
+      "seconds": 33,
+      "reason": null
+     },
+     {
+      "name": "filesystem for libhipfile",
+      "status": "passed",
+      "seconds": 12,
+      "reason": null
+     },
+     {
+      "name": "libhipfile tests",
+      "status": "skipped",
+      "seconds": 0,
+      "reason": "the branch has no t/libhipfile.py"
+     },
+     {
+      "name": "libhipfile example, hipFile IO",
+      "status": "passed",
+      "seconds": 3,
+      "reason": null
+     },
+     {
+      "name": "libhipfile example, POSIX IO",
+      "status": "passed",
+      "seconds": 2,
+      "reason": null
+     },
+     {
+      "name": "io_uring dmabuf tests, GPU memory",
+      "status": "skipped",
+      "seconds": 0,
+      "reason": "needs Linux 7.4, the guest has 7.2.6-070206-generic"
+     },
+     {
+      "name": "io_uring dmabuf tests, udmabuf",
+      "status": "skipped",
+      "seconds": 0,
+      "reason": "needs Linux 7.4, the guest has 7.2.6-070206-generic"
+     },
+     {
+      "name": "io_uring dmabuf example, GPU memory",
+      "status": "skipped",
+      "seconds": 0,
+      "reason": "needs Linux 7.4, the guest has 7.2.6-070206-generic"
+     },
+     {
+      "name": "io_uring dmabuf example, udmabuf",
+      "status": "skipped",
+      "seconds": 0,
+      "reason": "needs Linux 7.4, the guest has 7.2.6-070206-generic"
+     }
+    ],
+    "ref": "98464a704c4ee3306f2f08cec5d7bc9abda0a785",
+    "sha": "98464a704c4ee3306f2f08cec5d7bc9abda0a785",
+    "run_url": "https://github.com/ROCm/fio/actions/runs/47038340305"
+   }
+  }
+ ]
+}
