@@ -15,40 +15,14 @@ code { font-size: .92em; } .note { color: #57606a; }
 <body>
 <h1>fio on AMD GPUs: nightly results</h1>
 <p class="note">Each night the branches of <a href="https://github.com/ROCm/fio">ROCm/fio</a> that are being prepared for upstream fio are built in a QEMU guest with an emulated AMD GPU, and the tests that need one are run. A test is skipped when the branch does not have it or the guest cannot run it.</p>
-<h2>Latest run: 2026-12-24 04:46 UTC</h2>
+<h2>Latest run: 2026-12-25 04:46 UTC</h2>
 <p class="note">Upstream master was at <code>8aea6e66</code>; sync with upstream: skipped.</p>
 <h3><code>master</code> at <code><a href="https://github.com/ROCm/fio/commit/87fc370d43613733736f4ae544ee45653049d6d0">87fc370d</a></code>: <span class="passed">passed</span></h3>
-<p class="note">guest kernel 7.2.6-dmabuf; <a href="https://github.com/ROCm/fio/actions/runs/51511774499">workflow run</a></p>
+<p class="note">guest kernel 7.2.6-dmabuf; <a href="https://github.com/ROCm/fio/actions/runs/51726725689">workflow run</a></p>
 <table><tr><th>Test</th><th>Result</th><th>Seconds</th><th>Note</th></tr>
-<tr><td>build</td><td class="passed">passed</td><td>31</td><td></td></tr>
-<tr><td>filesystem for libhipfile</td><td class="passed">passed</td><td>10</td><td></td></tr>
-<tr><td>libhipfile tests</td><td class="skipped">skipped</td><td>0</td><td>the branch has no t/libhipfile.py</td></tr>
-<tr><td>libhipfile example, hipFile IO</td><td class="passed">passed</td><td>2</td><td></td></tr>
-<tr><td>libhipfile example, POSIX IO</td><td class="passed">passed</td><td>1</td><td></td></tr>
-<tr><td>io_uring dmabuf tests, GPU memory</td><td class="skipped">skipped</td><td>0</td><td>the branch has no t/io_uring_dmabuf.py</td></tr>
-<tr><td>io_uring dmabuf tests, udmabuf</td><td class="skipped">skipped</td><td>0</td><td>the branch has no t/io_uring_dmabuf.py</td></tr>
-<tr><td>io_uring dmabuf example, GPU memory</td><td class="skipped">skipped</td><td>0</td><td>the branch has no examples/dmabuf-rocm.fio</td></tr>
-<tr><td>io_uring dmabuf example, udmabuf</td><td class="skipped">skipped</td><td>0</td><td>io_uring of the guest&#x27;s kernel, 7.2.6-dmabuf, does not register a dmabuf</td></tr>
-</table>
-<h3><code>for-upstream/feat/rocm-dma-buf</code> at <code><a href="https://github.com/ROCm/fio/commit/e9fdc1cf54fbe4c66c638bf53fe6a8042eff5038">e9fdc1cf</a></code>: <span class="failed">failed</span></h3>
-<p class="note">guest kernel 7.2.6-dmabuf; <a href="https://github.com/ROCm/fio/actions/runs/51511774499">workflow run</a>; failed: libhipfile example, hipFile IO</p>
-<table><tr><th>Test</th><th>Result</th><th>Seconds</th><th>Note</th></tr>
-<tr><td>build</td><td class="passed">passed</td><td>40</td><td></td></tr>
-<tr><td>filesystem for libhipfile</td><td class="passed">passed</td><td>9</td><td></td></tr>
-<tr><td>libhipfile tests</td><td class="skipped">skipped</td><td>0</td><td>the branch has no t/libhipfile.py</td></tr>
-<tr><td>libhipfile example, hipFile IO</td><td class="failed">failed</td><td>900</td><td>exit status 124</td></tr>
-<tr><td>libhipfile example, POSIX IO</td><td class="passed">passed</td><td>3</td><td></td></tr>
-<tr><td>io_uring dmabuf tests, GPU memory</td><td class="skipped">skipped</td><td>0</td><td>io_uring of the guest&#x27;s kernel, 7.2.6-dmabuf, does not register a dmabuf</td></tr>
-<tr><td>io_uring dmabuf tests, udmabuf</td><td class="skipped">skipped</td><td>0</td><td>io_uring of the guest&#x27;s kernel, 7.2.6-dmabuf, does not register a dmabuf</td></tr>
-<tr><td>io_uring dmabuf example, GPU memory</td><td class="skipped">skipped</td><td>0</td><td>io_uring of the guest&#x27;s kernel, 7.2.6-dmabuf, does not register a dmabuf</td></tr>
-<tr><td>io_uring dmabuf example, udmabuf</td><td class="skipped">skipped</td><td>0</td><td>io_uring of the guest&#x27;s kernel, 7.2.6-dmabuf, does not register a dmabuf</td></tr>
-</table>
-<h3><code>for-upstream/test/libhipfile</code> at <code><a href="https://github.com/ROCm/fio/commit/3ae3fb2809920bd15425c78aeb75d681f59d2dc4">3ae3fb28</a></code>: <span class="passed">passed</span></h3>
-<p class="note">guest kernel 7.2.6-dmabuf; <a href="https://github.com/ROCm/fio/actions/runs/51511774499">workflow run</a></p>
-<table><tr><th>Test</th><th>Result</th><th>Seconds</th><th>Note</th></tr>
-<tr><td>build</td><td class="passed">passed</td><td>19</td><td></td></tr>
+<tr><td>build</td><td class="passed">passed</td><td>18</td><td></td></tr>
 <tr><td>filesystem for libhipfile</td><td class="passed">passed</td><td>8</td><td></td></tr>
-<tr><td>libhipfile tests</td><td class="passed">passed</td><td>18</td><td></td></tr>
+<tr><td>libhipfile tests</td><td class="skipped">skipped</td><td>0</td><td>the branch has no t/libhipfile.py</td></tr>
 <tr><td>libhipfile example, hipFile IO</td><td class="passed">passed</td><td>1</td><td></td></tr>
 <tr><td>libhipfile example, POSIX IO</td><td class="passed">passed</td><td>1</td><td></td></tr>
 <tr><td>io_uring dmabuf tests, GPU memory</td><td class="skipped">skipped</td><td>0</td><td>the branch has no t/io_uring_dmabuf.py</td></tr>
@@ -56,8 +30,35 @@ code { font-size: .92em; } .note { color: #57606a; }
 <tr><td>io_uring dmabuf example, GPU memory</td><td class="skipped">skipped</td><td>0</td><td>the branch has no examples/dmabuf-rocm.fio</td></tr>
 <tr><td>io_uring dmabuf example, udmabuf</td><td class="skipped">skipped</td><td>0</td><td>io_uring of the guest&#x27;s kernel, 7.2.6-dmabuf, does not register a dmabuf</td></tr>
 </table>
-<h2>Last 26 runs</h2>
+<h3><code>for-upstream/feat/rocm-dma-buf</code> at <code><a href="https://github.com/ROCm/fio/commit/e9fdc1cf54fbe4c66c638bf53fe6a8042eff5038">e9fdc1cf</a></code>: <span class="passed">passed</span></h3>
+<p class="note">guest kernel 7.2.6-dmabuf; <a href="https://github.com/ROCm/fio/actions/runs/51726725689">workflow run</a></p>
+<table><tr><th>Test</th><th>Result</th><th>Seconds</th><th>Note</th></tr>
+<tr><td>build</td><td class="passed">passed</td><td>31</td><td></td></tr>
+<tr><td>filesystem for libhipfile</td><td class="passed">passed</td><td>10</td><td></td></tr>
+<tr><td>libhipfile tests</td><td class="skipped">skipped</td><td>0</td><td>the branch has no t/libhipfile.py</td></tr>
+<tr><td>libhipfile example, hipFile IO</td><td class="passed">passed</td><td>1</td><td></td></tr>
+<tr><td>libhipfile example, POSIX IO</td><td class="passed">passed</td><td>1</td><td></td></tr>
+<tr><td>io_uring dmabuf tests, GPU memory</td><td class="skipped">skipped</td><td>0</td><td>io_uring of the guest&#x27;s kernel, 7.2.6-dmabuf, does not register a dmabuf</td></tr>
+<tr><td>io_uring dmabuf tests, udmabuf</td><td class="skipped">skipped</td><td>0</td><td>io_uring of the guest&#x27;s kernel, 7.2.6-dmabuf, does not register a dmabuf</td></tr>
+<tr><td>io_uring dmabuf example, GPU memory</td><td class="skipped">skipped</td><td>0</td><td>io_uring of the guest&#x27;s kernel, 7.2.6-dmabuf, does not register a dmabuf</td></tr>
+<tr><td>io_uring dmabuf example, udmabuf</td><td class="skipped">skipped</td><td>0</td><td>io_uring of the guest&#x27;s kernel, 7.2.6-dmabuf, does not register a dmabuf</td></tr>
+</table>
+<h3><code>for-upstream/test/libhipfile</code> at <code><a href="https://github.com/ROCm/fio/commit/3ae3fb2809920bd15425c78aeb75d681f59d2dc4">3ae3fb28</a></code>: <span class="passed">passed</span></h3>
+<p class="note">guest kernel 7.2.6-dmabuf; <a href="https://github.com/ROCm/fio/actions/runs/51726725689">workflow run</a></p>
+<table><tr><th>Test</th><th>Result</th><th>Seconds</th><th>Note</th></tr>
+<tr><td>build</td><td class="passed">passed</td><td>26</td><td></td></tr>
+<tr><td>filesystem for libhipfile</td><td class="passed">passed</td><td>13</td><td></td></tr>
+<tr><td>libhipfile tests</td><td class="passed">passed</td><td>46</td><td></td></tr>
+<tr><td>libhipfile example, hipFile IO</td><td class="passed">passed</td><td>1</td><td></td></tr>
+<tr><td>libhipfile example, POSIX IO</td><td class="passed">passed</td><td>2</td><td></td></tr>
+<tr><td>io_uring dmabuf tests, GPU memory</td><td class="skipped">skipped</td><td>0</td><td>the branch has no t/io_uring_dmabuf.py</td></tr>
+<tr><td>io_uring dmabuf tests, udmabuf</td><td class="skipped">skipped</td><td>0</td><td>the branch has no t/io_uring_dmabuf.py</td></tr>
+<tr><td>io_uring dmabuf example, GPU memory</td><td class="skipped">skipped</td><td>0</td><td>the branch has no examples/dmabuf-rocm.fio</td></tr>
+<tr><td>io_uring dmabuf example, udmabuf</td><td class="skipped">skipped</td><td>0</td><td>io_uring of the guest&#x27;s kernel, 7.2.6-dmabuf, does not register a dmabuf</td></tr>
+</table>
+<h2>Last 27 runs</h2>
 <table><tr><th>Run</th><th><code>master</code></th><th><code>for-upstream/feat/rocm-dma-buf</code></th><th><code>for-upstream/test/libhipfile</code></th></tr>
+<tr><td>2026-12-25 04:46 UTC</td><td class="cell passed" title=""><a href="https://github.com/ROCm/fio/actions/runs/51726725689">passed</a></td><td class="cell passed" title=""><a href="https://github.com/ROCm/fio/actions/runs/51726725689">passed</a></td><td class="cell passed" title=""><a href="https://github.com/ROCm/fio/actions/runs/51726725689">passed</a></td></tr>
 <tr><td>2026-12-24 04:46 UTC</td><td class="cell passed" title=""><a href="https://github.com/ROCm/fio/actions/runs/51511774499">passed</a></td><td class="cell failed" title="failed: libhipfile example, hipFile IO"><a href="https://github.com/ROCm/fio/actions/runs/51511774499">failed</a></td><td class="cell passed" title=""><a href="https://github.com/ROCm/fio/actions/runs/51511774499">passed</a></td></tr>
 <tr><td>2026-12-23 04:46 UTC</td><td class="cell passed" title=""><a href="https://github.com/ROCm/fio/actions/runs/51249877694">passed</a></td><td class="cell passed" title=""><a href="https://github.com/ROCm/fio/actions/runs/51249877694">passed</a></td><td class="cell passed" title=""><a href="https://github.com/ROCm/fio/actions/runs/51249877694">passed</a></td></tr>
 <tr><td>2026-12-22 04:46 UTC</td><td class="cell passed" title=""><a href="https://github.com/ROCm/fio/actions/runs/50974859684">passed</a></td><td class="cell passed" title=""><a href="https://github.com/ROCm/fio/actions/runs/50974859684">passed</a></td><td class="cell passed" title=""><a href="https://github.com/ROCm/fio/actions/runs/50974859684">passed</a></td></tr>
